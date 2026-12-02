@@ -45,6 +45,15 @@ Motion-cut. State colour and opacity transitions only; no decorative movement.
 
 ## Per-page allowances
 
+### Retro-modern controls — phase 1 (2026-11-25)
+
+User-approved reference adaptation: toolbar/settings/media buttons use shallow
+charcoal shading and a fine brass selected rim. The zoom slider uses a brass
+progress line and thumb rim without changing its dimensions or native range
+behavior. Cyan remains the navigation/state accent; recording, errors, and
+success retain their semantic colors. The central shutter and exposure-strip
+transparency remain unchanged. No imported 3D runtime or external textures.
+
 - App pages do not use decorative enrichment; the camera image is the visual anchor.
 - Text remains for exposure values, format choices, file identity, warnings, and destructive confirmation.
 - Navigation, back, refresh, view switches, monitor tools, and settings tabs should be icon-first.

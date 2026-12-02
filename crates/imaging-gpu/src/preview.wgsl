@@ -59,12 +59,22 @@ fn graded_rgb(uv: vec2<f32>) -> vec3<f32> {
     if params.cube.z == 1u { return clamp(cube_sample(rgb),vec3(0.0),vec3(1.0)); }
     return rgb;
 }
+fn output_rgb(rgb: vec3<f32>) -> vec3<f32> {
+    if params.cube.w == 0u { return rgb; }
+    // sRGB -> linear RGB -> P3-D65 -> shared sRGB/Display-P3 transfer.
+    let linear = select(pow((rgb + vec3(0.055))/1.055,vec3(2.4)), rgb/12.92, rgb <= vec3(0.04045));
+    let p3 = clamp(vec3(
+        dot(linear,vec3(0.822461969,0.177538031,0.0)),
+        dot(linear,vec3(0.033194199,0.966805801,0.0)),
+        dot(linear,vec3(0.017082631,0.072397441,0.910519929))),vec3(0.0),vec3(1.0));
+    return select(1.055*pow(p3,vec3(1.0/2.4))-vec3(0.055),12.92*p3,p3 <= vec3(0.0031308));
+}
 // A bounded 128x72 grid over the visible crop. Scopes exclude display aids.
 @compute @workgroup_size(8, 8)
 fn histogram_main(@builtin(global_invocation_id) id: vec3<u32>) {
     if id.x >= 128u || id.y >= 72u { return; }
     let uv = preview_uv((vec2<f32>(id.xy) + vec2(0.5)) / vec2(128.0,72.0));
-    let bins = min(vec3<u32>(floor(graded_rgb(uv) * 32.0)), vec3(31u));
+    let bins = min(vec3<u32>(floor(output_rgb(graded_rgb(uv)) * 32.0)), vec3(31u));
     atomicAdd(&histogram[bins.r], 1u);
     atomicAdd(&histogram[32u + bins.g], 1u);
     atomicAdd(&histogram[64u + bins.b], 1u);
@@ -96,5 +106,5 @@ fn histogram_main(@builtin(global_invocation_id) id: vec3<u32>) {
         let gradient = vec2(-tl+tr-2.0*ml+2.0*mr-bl+br, -tl-2.0*tc-tr+bl+2.0*bc+br);
         if length(gradient) > 180.0 { output = params.peaking.rgb; }
     }
-    return vec4(output,1.0);
+    return vec4(output_rgb(output),1.0);
 }

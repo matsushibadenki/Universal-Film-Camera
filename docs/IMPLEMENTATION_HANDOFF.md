@@ -1,6 +1,18 @@
 # Camera App Implementation Handoff
 
-更新日: 2026-11-02
+更新日: 2026-11-25
+
+## 2026-11-25: Retro × Modernボタン・sliderの第1段階
+
+ユーザー承認に従い、既存buttonの陰影・選択rimとzoom rangeのprogress／thumbのみを変更した。`tokens.css`へsemantic finish tokensを追加し、`src/style.css`末尾へscope付きで追加。`design.md`へphase 1の許容表現を追記。Cameraの状態管理・DOM・command・倍率stepは変更していない。外部projectは読取参照のみで、コードのvendor化／Three.js／CDN／画像textureの追加はしていない。
+
+Web build、狭幅と縦横のbrowser fixtureで操作・状態を確認。実映像・iPhone touch・WKWebViewは未検証でPending。参考との差分、証跡、検証環境は [RETRO_MODERN_UI_REFERENCE.md](RETRO_MODERN_UI_REFERENCE.md)。既存のVPX／GPU／権限関連の作業差分は保持する。
+
+## 2026-11-18: Display P3 native出力
+
+SDR 709入力に対してsRGB-referred LUT／表示補助の最終色をP3-D65へ変換し、CAMetalLayerをDisplay P3で指定する経路を接続した。色空間変更時はmain threadで旧描画をhide・retagし、workerが完了通知を受けてから描画する。stop済みhostへの遅延通知は破棄。P3出力中もRGB IPCを抑止し、補助前のP3符号値でGPU histogramを集計する。
+
+P3 camera input・HDR／10-bit・保存assetの色空間変更は未実装。Rec.709／sRGBの既存出力とnative失敗時fallbackを維持する。WebviewWindowの前回変更を含むhost checkとiOS compileが成功。実Metal GPU 9件のテストでP3原色／灰色／白黒とhistogram、既存表示経路を検証。workspace全体test（既存benchmark 1件ignored）、Web build、GPU strict Clippyも合格。既存のfilm-core未使用依存警告とblockのfuture compatibility警告は今回の範囲外。今回端末install・実表示の受け入れはしていない。既存のVPX／権限説明等の作業差分を保持した。詳細・制限は [NATIVE_PREVIEW_BRIDGE.md](NATIVE_PREVIEW_BRIDGE.md)。
 
 ## 2026-11-02: native LUT後histogramのcompute集計・UI接続
 

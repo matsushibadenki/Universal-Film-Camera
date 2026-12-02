@@ -163,6 +163,7 @@ fn run(
     let mut rejected_revision = None;
     let mut lut = None;
     let mut was_enabled = false;
+    let mut output_p3 = None;
     let mut last_histogram: Option<(u64, std::time::Instant)> = None;
     while !status.stop.load(Ordering::Acquire) {
         if !status.active() {
@@ -180,16 +181,36 @@ fn run(
             .clone()
             .ok_or("imaging document unavailable")?;
         if !snapshot.monitoring.as_ref().is_some_and(|m| {
-            m.color_space != "display-p3"
-                && (m.look_enabled
-                    || status.focus.load(Ordering::Acquire)
-                    || status.zebra.load(Ordering::Acquire))
+            m.look_enabled
+                || status.focus.load(Ordering::Acquire)
+                || status.zebra.load(Ordering::Acquire)
         }) {
             if status.ready.load(Ordering::Acquire) {
                 visibility(window, host, status, false);
             }
             std::thread::sleep(std::time::Duration::from_millis(8));
             continue;
+        }
+        let display_p3 = snapshot.monitoring.as_ref().unwrap().color_space == "display-p3";
+        if output_p3 != Some(display_p3) {
+            visibility(window, host, status, false);
+            let (tx, rx) = std::sync::mpsc::sync_channel(1);
+            let shared = status.clone();
+            window
+                .run_on_main_thread(move || {
+                    // A timed-out request may run after stop; never touch a detached host.
+                    if shared.stop.load(Ordering::Acquire) {
+                        return;
+                    }
+                    let result = host
+                        .set_gpu_display_p3(display_p3)
+                        .map_err(|e| e.to_string());
+                    let _ = tx.send(result);
+                })
+                .map_err(|e| e.to_string())?;
+            rx.recv_timeout(std::time::Duration::from_secs(2))
+                .map_err(|e| e.to_string())??;
+            output_p3 = Some(display_p3);
         }
         if revision != Some(snapshot.revision) {
             if rejected_revision == Some(snapshot.revision) {
@@ -299,6 +320,7 @@ fn run(
                 peaking,
                 apply_lut: snapshot.monitoring.as_ref().unwrap().look_enabled,
                 collect_histogram,
+                display_p3,
             },
         );
         if let Err(error) = encoded {

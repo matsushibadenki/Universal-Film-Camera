@@ -93,13 +93,13 @@ impl Default for AppState {
 }
 
 #[cfg(target_os = "ios")]
-static VPX_PRESENT: std::sync::OnceLock<unsafe extern "C" fn() -> bool> =
+static VPX_PRESENT: std::sync::OnceLock<unsafe extern "C" fn(bool) -> bool> =
     std::sync::OnceLock::new();
 
 #[cfg(target_os = "ios")]
 #[unsafe(no_mangle)]
 pub extern "C" fn ufc_vpx_register(
-    present: unsafe extern "C" fn() -> bool,
+    present: unsafe extern "C" fn(bool) -> bool,
     frame: camera_apple::VPXVideoCallback,
 ) {
     let _ = VPX_PRESENT.set(present);
@@ -108,10 +108,24 @@ pub extern "C" fn ufc_vpx_register(
 
 #[cfg(target_os = "ios")]
 #[tauri::command]
-fn open_vpx_panel(app: tauri::AppHandle) -> Result<(), String> {
+fn open_vpx_panel(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    tracking: bool,
+) -> Result<(), String> {
+    if tracking
+        && state
+            .camera
+            .lock()
+            .map_err(|_| "camera state lock poisoned")?
+            .state()
+            != CameraState::Idle
+    {
+        return Err("Close the Camera preview before using ARKit".into());
+    }
     let present = *VPX_PRESENT.get().ok_or("VPX panel is unavailable")?;
     app.run_on_main_thread(move || {
-        if !unsafe { present() } {
+        if !unsafe { present(tracking) } {
             eprintln!("VPX Studio panel could not be presented");
         }
     })
@@ -583,13 +597,9 @@ fn get_camera_monitor_snapshot(
                     .ok()
                     .and_then(|doc| {
                         doc.as_ref().and_then(|d| {
-                            d.monitoring.as_ref().map(|m| {
-                                (
-                                    (m.look_enabled || zebra || focus)
-                                        && m.color_space != "display-p3",
-                                    d.revision,
-                                )
-                            })
+                            d.monitoring
+                                .as_ref()
+                                .map(|m| (m.look_enabled || zebra || focus, d.revision))
                         })
                     })
                     .unwrap_or((false, 0));

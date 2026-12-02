@@ -23,6 +23,14 @@
   --color-scope-blue: oklch(67% 0.16 245);
   --color-transparent: transparent;
   --color-backdrop: oklch(8% 0.008 250 / 0.78);
+  /* Retro-modern controls: a restrained finish, not a new navigation palette. */
+  --color-control-top: oklch(23% 0.006 250);
+  --color-control-bottom: oklch(15% 0.006 250);
+  --color-control-glint: oklch(94% 0.008 85 / 0.13);
+  --color-control-shadow: oklch(4% 0 0 / 0.65);
+  --color-brass: oklch(76% 0.085 85);
+  --color-brass-edge: oklch(59% 0.06 85);
+  --color-slider-rail: oklch(90% 0.012 85 / 0.3);
 
   --font-display: "Avenir Next", "Segoe UI Variable Display", "Segoe UI", sans-serif;
   --font-body: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", sans-serif;

@@ -1127,3 +1127,57 @@ body:not(.tool-scope) .histogram, body:not(.tool-scope) .audio-meter { display: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 150ms !important; animation-iteration-count: 1 !important; transition-duration: 150ms !important; }
 }
+
+/* Retro-modern phase 1 · buttons and zoom slider only.
+ * Hallmark component critique: philosophy 4 / hierarchy 4 / execution 4 /
+ * specificity 4 / restraint 5 / variety 4. Geometry and state ownership unchanged.
+ */
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter) {
+  background-image: linear-gradient(165deg, var(--color-control-top), var(--color-control-bottom));
+  box-shadow: inset 0 1px var(--color-control-glint),
+    inset 0 -1px var(--color-control-shadow), 0 1px 2px var(--color-control-shadow);
+  transition: color var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out);
+}
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:is(.is-active, [aria-selected="true"], [aria-pressed="true"]):not(.shutter) {
+  box-shadow: inset 0 0 0 1px var(--color-brass-edge),
+    inset 0 1px var(--color-control-glint), 0 1px 2px var(--color-control-shadow);
+}
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter):enabled:active {
+  box-shadow: inset 0 1px 4px var(--color-control-shadow), inset 0 0 0 1px var(--color-brass-edge);
+}
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter):disabled {
+  background-image: none;
+  box-shadow: none;
+}
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter):not([data-state="error"]):not([data-state="success"]):enabled:hover {
+    color: var(--color-brass);
+    transform: none;
+  }
+}
+.zoom-control input::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--color-brass) var(--zoom-progress), var(--color-slider-rail) var(--zoom-progress));
+}
+.zoom-control input::-webkit-slider-thumb {
+  border-color: var(--color-brass);
+  background: var(--color-control-bottom);
+  box-shadow: 0 1px 3px var(--color-control-shadow), inset 0 1px var(--color-control-glint);
+}
+.zoom-control input::-moz-range-track { height: 1px; border: 0; background: var(--color-slider-rail); }
+.zoom-control input::-moz-range-progress { height: 1px; background: var(--color-brass); }
+.zoom-control input::-moz-range-thumb {
+  width: 9px; height: 9px; border: 1px solid var(--color-brass); border-radius: 50%;
+  background: var(--color-control-bottom);
+}
+.zoom-control input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -4px; }
+.zoom-control input:disabled { opacity: .5; cursor: not-allowed; }
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter)[data-state="error"] {
+  color: var(--color-error);
+}
+:is(.tool-rail, .settings-tabs, .media-header-actions, .media-filters) button:not(.shutter)[data-state="success"] {
+  color: var(--color-success);
+}

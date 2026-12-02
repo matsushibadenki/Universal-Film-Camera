@@ -73,6 +73,8 @@ pub struct PreviewFrame<'a> {
     pub peaking: Option<PeakingColor>,
     pub apply_lut: bool,
     pub collect_histogram: bool,
+    /// Encode the final sRGB-referred look into Display P3 (D65).
+    pub display_p3: bool,
 }
 
 impl PreviewPipeline {
@@ -213,6 +215,7 @@ impl PreviewPipeline {
             peaking,
             apply_lut,
             collect_histogram,
+            display_p3,
         } = frame;
         if input.is_empty() || (color[0] != 0 && input.len() != 2) || extent.contains(&0) {
             return Err("invalid preview frame layout".into());
@@ -258,7 +261,12 @@ impl PreviewPipeline {
             color,
             min: [lut.min[0], lut.min[1], lut.min[2], 0.0],
             scale: [lut.scale[0], lut.scale[1], lut.scale[2], 0.0],
-            cube: [lut.size, u32::from(zebra), u32::from(apply_lut), 0],
+            cube: [
+                lut.size,
+                u32::from(zebra),
+                u32::from(apply_lut),
+                u32::from(display_p3),
+            ],
             peaking: peaking.map_or([0.0; 4], PeakingColor::uniform),
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&params));
@@ -515,7 +523,24 @@ pub(crate) mod tests {
         lut: &Lut3d,
         tools: (bool, Option<PeakingColor>, bool),
     ) -> (Vec<u8>, [u32; 96]) {
-        let (zebra, peaking, apply_lut) = tools;
+        render_output(
+            g,
+            input,
+            extent,
+            color,
+            lut,
+            (tools.0, tools.1, tools.2, false),
+        )
+    }
+    fn render_output(
+        g: &GpuRenderer,
+        input: &[wgpu::Texture],
+        extent: [u32; 2],
+        color: [u32; 4],
+        lut: &Lut3d,
+        tools: (bool, Option<PeakingColor>, bool, bool),
+    ) -> (Vec<u8>, [u32; 96]) {
+        let (zebra, peaking, apply_lut, display_p3) = tools;
         g.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut pipeline = PreviewPipeline::new(&g.device, wgpu::TextureFormat::Rgba8Unorm);
         let target = g.device.create_texture(&wgpu::TextureDescriptor {
@@ -554,6 +579,7 @@ pub(crate) mod tests {
                     peaking,
                     apply_lut,
                     collect_histogram: true,
+                    display_p3,
                 },
             )
             .unwrap();
@@ -589,6 +615,51 @@ pub(crate) mod tests {
         drop(bytes);
         readback.unmap();
         (result, pipeline.read_histogram(&g.device).unwrap())
+    }
+    #[test]
+    fn display_p3_output_preserves_neutrals_and_converts_primaries_and_histogram() {
+        let g = GpuRenderer::new().unwrap();
+        for (rgb, expected) in [
+            ([255, 0, 0], [234, 51, 35]),
+            ([0, 255, 0], [117, 251, 76]),
+            ([0, 0, 255], [0, 0, 245]),
+            ([128; 3], [128; 3]),
+            ([255; 3], [255; 3]),
+            ([0; 3], [0; 3]),
+        ] {
+            let input = vec![image(
+                &g,
+                wgpu::TextureFormat::Rgba8Unorm,
+                [2, 2],
+                &[rgb[0], rgb[1], rgb[2], 255].repeat(4),
+                4,
+            )];
+            let (pixels, bins) = render_output(
+                &g,
+                &input,
+                [2, 2],
+                [0; 4],
+                &lut(false),
+                (false, None, true, true),
+            );
+            for pixel in pixels.chunks_exact(4) {
+                for c in 0..3 {
+                    assert!(
+                        (pixel[c] as i32 - expected[c]).abs() <= 1,
+                        "{rgb:?} -> {pixel:?}"
+                    );
+                }
+                assert_eq!(pixel[3], 255);
+            }
+            for channel in bins.chunks_exact(32) {
+                assert_eq!(channel.iter().sum::<u32>(), 9216);
+            }
+            if rgb == [255, 0, 0] {
+                assert_eq!(bins[29], 9216);
+                assert_eq!(bins[32 + 6], 9216);
+                assert_eq!(bins[64 + 4], 9216);
+            }
+        }
     }
     #[test]
     fn histogram_resets_and_skips_unrequested_frames() {
@@ -633,6 +704,7 @@ pub(crate) mod tests {
                         peaking: None,
                         apply_lut: true,
                         collect_histogram: collect,
+                        display_p3: false,
                     },
                 )
                 .unwrap();

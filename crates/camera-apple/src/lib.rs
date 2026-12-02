@@ -155,7 +155,10 @@ mod platform {
                 #[cfg(target_os = "ios")]
                 if let (Some(callback), Some(session)) = (
                     VPX_VIDEO_CALLBACK.get(),
-                    self.ivars().session.as_ref().and_then(objc2::rc::Weak::load),
+                    self.ivars()
+                        .session
+                        .as_ref()
+                        .and_then(objc2::rc::Weak::load),
                 ) {
                     if let Some(clock) = unsafe { session.synchronizationClock() } {
                         // Both CoreMedia objects are borrowed for this synchronous call.
@@ -1619,6 +1622,24 @@ mod platform {
 
     #[cfg(target_os = "ios")]
     impl IosPreviewHost {
+        /// Hide before retagging so an old drawable is never shown with a new tag.
+        pub fn set_gpu_display_p3(&self, display_p3: bool) -> Result<(), CameraError> {
+            objc2::MainThreadMarker::new()
+                .ok_or_else(|| CameraError("Metal color space requires main thread".into()))?;
+            let name = unsafe {
+                if display_p3 {
+                    objc2_core_graphics::kCGColorSpaceDisplayP3
+                } else {
+                    objc2_core_graphics::kCGColorSpaceSRGB
+                }
+            };
+            let color = objc2_core_graphics::CGColorSpace::with_name(Some(name))
+                .ok_or_else(|| CameraError("Metal output color space unavailable".into()))?;
+            let layer = unsafe { &*(self.metal_layer as *const objc2_quartz_core::CAMetalLayer) };
+            layer.setHidden(true);
+            layer.setColorspace(Some(&color));
+            Ok(())
+        }
         pub fn set_gpu_visible(&self, visible: bool) -> Result<(), CameraError> {
             objc2::MainThreadMarker::new()
                 .ok_or_else(|| CameraError("Metal visibility requires main thread".into()))?;
@@ -2087,8 +2108,13 @@ mod platform {
             let snapshot = Arc::new(Mutex::new(CameraMonitorSnapshot::default()));
             let frames = Arc::new(crate::native_frame::NativeFrameMailbox::default());
             let demand = Arc::new(AtomicBool::new(false));
-            let delegate =
-                VideoMonitorDelegate::new(snapshot.clone(), frames.clone(), demand.clone(), #[cfg(target_os = "ios")] None);
+            let delegate = VideoMonitorDelegate::new(
+                snapshot.clone(),
+                frames.clone(),
+                demand.clone(),
+                #[cfg(target_os = "ios")]
+                None,
+            );
             for _ in 0..100 {
                 delegate.process_buffer(buffer.clone());
             }

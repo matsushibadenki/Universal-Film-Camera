@@ -31,7 +31,7 @@ iOSを唯一のactive platformとする。既存のmacOS／Android codeと共通
 | Imaging Pipeline model | 🟢 [Done] schema v1 + render snapshot + CPU finishing                                                | measured profile dataを追加                             |
 | Profile system         | 🟢 [Done] typed Profiles + loader + migration registry                                               | profile署名／配布方針を確定                             |
 | Film renderer          | 🟢 [Done] CPU synthetic finishing縦切り                                                              | measured Print／ColorCheckerを追加                      |
-| GPU renderer           | 🟢 [Done] Rust所有のwgpu LUT renderer、写真保存、iOS SDR LUT／表示補助／LUT後histogram接続              | 🟠 [Next] Display P3とVideo接続                 |
+| GPU renderer           | 🟢 [Done] Rust所有のwgpu LUT renderer、写真保存、iOS SDR sRGB／P3出力・表示補助・LUT後histogram接続              | 🟠 [Next] Video接続・保存色metadata                 |
 | Nearby sharing         | ⭕️ [Pending] Apple暗号化Original転送＋resume／recovery／partial管理を保守                            | iOS camera安定化後に実機2台受け入れ                     |
 | Android                | 🔴 [Later] CameraX Still／Videoを保守のみ                                                            | iOS優先期間終了後に再評価                               |
 | Windows／Linux         | 🔴 [Later] 未実装                                                                                    | platform camera backendの最初のpreview                  |
@@ -100,6 +100,9 @@ Asset contract: [`CAPTURED_ASSET_CONTRACT.md`](CAPTURED_ASSET_CONTRACT.md)
 
 ## Milestone 2 — Professional camera UI
 
+- 🟢 [Done] Retro × Modern phase 1：tool／設定tab／Media buttonの浅い金属質感と真鍮rim、zoom sliderの細いprogress・thumbを実装。既存のシアンstate・状態色・正円shutter・操作経路は維持。記録は [RETRO_MODERN_UI_REFERENCE.md](RETRO_MODERN_UI_REFERENCE.md)。
+- ⭕️ [Pending] 実iPhoneでphase 1のnative映像との重なり、Safe Area、touch／VoiceOver、連続zoomを確認。ダイヤル導入は別工程。
+
 - 🟢 [Done] 撮影ウインドウはRust起動時に独立した `WebviewWindow` として生成。既存の `main` ラベル・権限・Rust共有状態を維持し、子WebViewは使わない。
 - 🔴 [Later] 複数ウインドウを導入する際は各フローティングパネルも独立した `WebviewWindow` とし、ドッキングと撮影セッションの所有権を別途設計・検証する。
 
@@ -122,10 +125,10 @@ Asset contract: [`CAPTURED_ASSET_CONTRACT.md`](CAPTURED_ASSET_CONTRACT.md)
 - 🟢 [Done] iOSのdevice別format永続化／起動時復元と、画角を維持する透明focus-peaking overlay
 - 🟢 [Done] 360px／10Hz CPU monitor fallback、約92 IRE Zebra、狭幅monitor tool label
 - 🟢 [Done] LUT／カラープロファイル／ピーキング／ゼブラを統合したWebGL2 shader renderer、処理時最大約30Hz／非処理時10Hzの動的取得
-- 🟢 [Done] iOS SDRのLUT／ゼブラ／ピーキングのnative表示通知後にWebView canvas／RGB生成・IPCを停止。起動待ち・GPU失敗・Display P3は既存fallbackを維持
+- 🟢 [Done] iOS SDRのLUT／ゼブラ／ピーキングのnative表示通知後にWebView canvas／RGB生成・IPCを停止。起動待ち・GPU失敗・未対応入力は既存fallbackを維持
 - 🟢 [Done] SDR LUT＋ゼブラを同じnative GPU passへ統合。ゼブラ表示中のRGB IPCを抑止し、描画成功通知後だけcanvasを隠す。native表示中のtelemetry pollを10Hzへ低減
 - 🟢 [Done] ピーキングの同一GPU pass描画、6色のRust Document反映、source texelのSobel輪郭検出。look OFFのピーキング／ゼブラ単独もnative化
-- 🟠 [Next] Display P3もnative GPUへ移行し、残る対応色空間のRGB IPCを廃止
+- 🟢 [Done] Display P3選択時のnative output transformとCAMetalLayerのP3指定を接続。SDR 709入力のLUT・表示補助・histogramも同一出力変換を使用（P3入力・HDR対応とは別）
 - 🟢 [Done] foreground録画中の2秒間隔残容量監視と共通停止経路による安全な自動停止／Finalize
 - 🟢 [Done] Android CameraX native容量monitor、onPause停止、Finalize結果保持
 - 🟢 [Done] Apple AVFoundation sessionのWebView非依存容量monitorと単発stop要求
@@ -220,7 +223,8 @@ Asset contract: [`CAPTURED_ASSET_CONTRACT.md`](CAPTURED_ASSET_CONTRACT.md)
 - 🟢 [Done] nativeピーキングのBGRA／NV12・縦横crop・6色・平坦入力・LUT bypass画素テスト。present済みDocument revisionと表示補助設定の照合を追加し、色／LUT変更途中のfallbackを維持
 - 🟢 [Done] native SDRのLUT後RGB histogramをcomputeで集計。visible cropの128×72サンプル・各32bin・最大約10Hz、384byteのcounterのみreadback。表示補助を除外し、revision／500ms期限付きでUIの既存histogramへ接続
 - 🟢 [Done] histogramのLUT変化・bypass・crop・BGRA／NV12・overlay非混入・端点bin・counterリセット／集計省略の実Metalテスト、revision／期限境界のhost test、診断counterを追加
-- 🟠 [Next] native GPUのDisplay P3 output transformを実装
+- 🟢 [Done] sRGB→linear→P3-D65→Display P3 encodingとmain-thread layer retagを実装。色空間切替中は旧drawableを隠し、新設定のpresent後にnative表示へ復帰
+- ⭕️ [Pending] iPhoneでsRGB／P3の切替・色・RGB生成停止・補助併用・復帰を確認。P3入力・HDR／10-bitは引き続き未対応
 - ⭕️ [Pending] iPhoneでnative histogramのLUT追従、回転・レンズ切替・fallbackとの切替、readback追加時の実FPS／発熱を受け入れる
 - ⭕️ [Pending] 表示補助統合版をiPhoneへinstallし、実映像の警告位置・輪郭感度・効果切替・RGB生成停止・発熱を確認（今回端末更新なし）
 - ⭕️ [Pending] iPhoneのnative preview FPS／遅延／発熱／回転／レンズ切替／効果切替を測定。実表示の目視・速度比較は未実施
@@ -530,3 +534,6 @@ mobile scaffold
 
 - 🟢 [Done] iOSの撮影設定にVPX Studioの接続画面を追加。既存のネイティブ撮影コールバックから撮影タイムスタンプと映像をSwift Packageへ渡す。VPXのペアリングとHEVC送信を利用する。接続設定後は撮影画面に戻ると配信が始まる。iOS 18以上と、Xcodeプロジェクトのローカル参照先にVPX-Studioが必要。
 - ⭕️ [Pending] 実iPhoneからMacのVPX Studioへのペアリング、受信、色・向き、Wi-Fi復帰、バックグラウンド移行と長時間の発熱を検証する。
+
+- 🟢 [Done] VPX接続にARKit追跡モードを追加。ARFrameの同一時刻で映像・6DoF Poseを送信し、LiDAR対応端末では深度と信頼度も送る。接続画面を閉じるとARKitセッションを終了する。
+- ⭕️ [Pending] LiDAR搭載／非搭載iPhoneからMacへの受信、同期精度、ARKitの追跡復帰とCameraプレビューへの切替を実機で確認する。

@@ -69,5 +69,7 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSMotionUsageDescription</key>
+	<string>Send device orientation and angular velocity to your paired VPX Studio Mac.</string>
 </dict>
 </plist>

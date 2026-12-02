@@ -1,6 +1,6 @@
 # iPhone実機テストメモ
 
-更新日: 2026-11-02
+更新日: 2026-11-18
 
 対象はiOS版。Android／macOS等の新規受け入れと実機2台のNearby試験は保留する。この文書のチェック欄は手順であり、合格済みという意味ではない。
 
@@ -49,7 +49,7 @@ build失敗時はinstallへ進まない。末尾の`code 65`だけでなく、�
 
 ## 3. 今回の重点：native表示補助
 
-最初はSDR・1920×1080・30 FPS、monitor色空間はRec.709またはsRGBで試す。対応形式がない場合は選択可能なSDR形式を使い、その値を記録する。Display P3は現在WebView fallbackであり、native成功の判定に使わない。
+最初はSDR・1920×1080・30 FPS、monitor色空間はRec.709またはsRGBで試す。対応形式がない場合は選択可能なSDR形式を使い、その値を記録する。続いてDisplay P3へ切り替え、同じSDR 709入力でnative表示・LUT・補助・histogramが動くことを確認する。P3出力は対応したが、P3入力／HDR／10-bitは未対応。
 
 | 操作 | 確認する結果 |
 | --- | --- |
@@ -81,7 +81,7 @@ console.table([first, second]);
 - 安定したnative表示中は`cpu_rgb_generated`が増えないことを確認。起動直後・設定変更中の少数増加はfallback準備で起こり得るため、安定後に測り直す。
 - `native_lut_presented`／`allowNativeLut`という内部名は互換性のため残しており、LUT OFFの表示補助のみも含む。
 - `gpu_presented`はpresent要求数で、実ディスプレイのFPSではない。`frames_replaced`も画面のdrop数ではない。
-- P3／未対応入力でfallbackしても、それだけでは故障ではない。色空間と`gpu_error`を併記する。
+- P3出力とsRGB出力の両方で、色空間切替後も`gpu_ready`へ戻ることを確認する。未対応入力でfallbackしても、それだけでは故障ではない。色空間と`gpu_error`を併記する。P3出力は元映像にない彩度を足す機能ではない。
 
 ## 4. 撮影・保存の回帰確認
 
@@ -92,7 +92,7 @@ console.table([first, second]);
 - [ ] FPS／フォーマット変更を適用し、警告が出ず、再起動後にも復元される。
 - [ ] シャッター・EI・WB・LENS選択が動く。固定IRIS等、端末で物理変更できない項目は固定表示を確認する。
 - [ ] メディアのサムネイル／詳細表示、スクロール、長押しメニューが動く。長押しでWeb画像用の別メニューが出ない。
-- [ ] グリッド3種、ヒストグラム、音声レベルが動く。対応SDRのnative表示中はLUT後の分布を表示し、LUT切替に追従する。P3／未対応入力・起動待ち等のfallbackでは従来source分布へ戻る。nativeの集計はvisible cropの128×72近似sampleで、全画素の厳密分布ではない。
+- [ ] グリッド3種、ヒストグラム、音声レベルが動く。対応SDRのnative表示中はLUT後の出力encodingの分布を表示し、LUT切替に追従する。未対応入力・起動待ち等のfallbackでは従来source分布へ戻る。nativeの集計はvisible cropの128×72近似sampleで、全画素の厳密分布ではない。
 - [ ] シャッター音各種・外部音源を確認する。無音は端末の公開API capability制限に従う。非対応環境での消音成功を受け入れ条件にしない。
 
 ## 5. データ移動・削除の試験（テスト素材のみ）

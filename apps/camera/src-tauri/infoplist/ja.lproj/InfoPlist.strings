@@ -2,3 +2,5 @@ NSCameraUsageDescription = "プロ向けの写真・動画撮影にカメラへ�
 NSMicrophoneUsageDescription = "音声付き動画の収録にマイクへのアクセスが必要です。";
 NSPhotoLibraryAddUsageDescription = "選択した写真・動画の保存、または自動移動設定を有効にした場合に撮影した写真・動画を写真アプリへ移動するために使用します。";
 NSLocalNetworkUsageDescription = "VPX Studioへの接続と、承認済みメディアを近くのユーザーに転送するためにローカルネットワークを使用します。";
+
+NSMotionUsageDescription = "端末の姿勢と角速度をペアリングしたVPX StudioのMacに送信します。";

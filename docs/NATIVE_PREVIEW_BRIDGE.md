@@ -1,6 +1,6 @@
 # Native preview bridge — SDR LUT presentation
 
-更新日: 2026-11-02
+更新日: 2026-11-18
 
 ## 🟢 [Done] 接続済みの範囲
 
@@ -24,7 +24,7 @@
 
 `includePreview=true`のpollが次のframeのCPU sampleを要求する。要求はcoalesceし、1要求で1frameだけ生成する。RGB sampleは次のpollまで保持し、間のframeで空配列に上書きしない。`includePreview=false`は要求を解除して保存RGBを解放する。session停止でも解放する。histogramとaudioの小さいtelemetryは維持する。
 
-SDR LUT／ゼブラ／ピーキングのnative表示中はRGB IPCを使用しない。look OFFの表示補助単独も対象。Display P3／対応外input／起動待ち／GPU失敗時のWebView fallbackは引き続きRGB IPCを使用する。全モードのIPC廃止を完了したわけではない。
+SDR LUT／ゼブラ／ピーキングのnative表示中はRGB IPCを使用しない。look OFFの表示補助単独とDisplay P3出力も対象。対応外input／起動待ち／GPU失敗時のWebView fallbackは引き続きRGB IPCを使用する。全モードのIPC廃止を完了したわけではない。
 
 ## 診断
 
@@ -48,7 +48,7 @@ SDR LUT／ゼブラ／ピーキングのnative表示中はRGB IPCを使用しな
 
 `apps/camera/src-tauri/src/native_preview.rs`がiOS専用workerを所有する。写真rendererと同じwgpu device／queueを共有し、LUT選択変更時にRust側のtableを読み、preview専用3D textureをkeyでcacheする。camera pixelsはimportしたtextureを直接sampleし、CPU readbackを行わない。worker未要求時はGPU初期化を遅延する。
 
-`preview.wgsl`はBGRAとNV12を処理する。CoreVideoの709 primaries、601／709 YUV matrix、709／sRGB transfer、center／left chromaを検証し、不明値はfallbackする。NV12 video/full rangeとchroma位置を補正し、709 transferをlinear経由でsRGBへ変換してLUTを適用する。CAMetalLayerはsRGB color spaceを指定したBGRA8Unorm。Rec.709／sRGB monitoring時にこのSDR表示経路を使い、Display P3はfallbackする。任意のoutput profile／HDRを実装したものではない。
+`preview.wgsl`はBGRAとNV12を処理する。CoreVideoの709 primaries、601／709 YUV matrix、709／sRGB transfer、center／left chromaを検証し、不明値はfallbackする。NV12 video/full rangeとchroma位置を補正し、709 transferをlinear経由でsRGBへ変換してLUTを適用する。CAMetalLayerはBGRA8Unormで、Rec.709／sRGB monitoring時はsRGB color spaceを指定する。2026-11-18にDisplay P3出力も追加（後述）。任意のoutput profile／HDRを実装したものではない。
 
 layerは既存のSafe Area内hostに重ね、bounds・scaleを既存resizeに同期する。orientation／mirrorはAVCapture monitor connectionが適用済みなので、shaderは二重変換せず中央aspect-fillだけ行う。geometry変更のimplicit animationを無効化した。回転時はmailboxをclearし、render中にorientationが変わればpresentを捨てる。レンズ切替は旧workerをjoinしてからhostをdetachする。
 
@@ -82,7 +82,7 @@ optional `nativeFocus`は既存clientで省略時false。UIからは効果のboo
 
 shaderは同じaspect-fillのUVを中心にsource texel間隔で8近傍をsampleし、pre-LUTのsRGB輝度（54/183/19）へSobelを適用、gradient長180超を色で上書きする。BGRAとNV12とも共通の色変換を通す。ゼブラの後にピーキングを合成し、重なる場所は輪郭色を優先する。textureはclamp-to-edgeでborder wrapを防止。旧360px fallbackとはsample解像度が違うため、線の太さ／感度の見た目の一致は保証しない。ピントの合焦保証ではなくcontrast edge補助である。iPhoneの実写でノイズ・細線の見え方と負荷を評価する必要がある。
 
-look OFFでもピーキング／ゼブラがあればnative対象とする。workerはidentity LUTを保持し、shaderの`apply_lut=false`でLUT sampleをbypassする。無効な選択LUTの読込失敗でlook OFFの補助を妨げない。全効果OFFは従来AVCaptureVideoPreviewLayer。Display P3／未対応入力のfallbackは維持。`native_lut_presented`は互換名称のままだが表示補助のみのnative描画も含む。
+look OFFでもピーキング／ゼブラがあればnative対象とする。workerはidentity LUTを保持し、shaderの`apply_lut=false`でLUT sampleをbypassする。無効な選択LUTの読込失敗でlook OFFの補助を妨げない。全効果OFFは従来AVCaptureVideoPreviewLayer。未対応入力のfallbackは維持。`native_lut_presented`は互換名称のままだが表示補助のみのnative描画も含む。
 
 GPU完了・present要求時にDocument revisionとfocus／zebraを記録し、command応答側で現在要求と照合する。色・look・LUT変更直後は旧revisionをready扱いせず、RGB fallbackを維持してから切り替える。複数windowのrequest arbitrationは別工程。
 
@@ -102,8 +102,20 @@ snapshotの追加field `histogram_source`は`native-post-lut`または`camera-so
 
 実MetalでLUTによるbin移動、黒LUT／bypass、crop外の白画素除外、overlayをONにしても分布不変、NV12入力、0／1の端点bin、連続集計のreset、非要求frameでの集計省略を検証。host testでrevision不一致・未設定・499／500ms境界・未来時刻の拒否を確認。端末install／実画面の検証は未実施。実機手順は [IPHONE_DEVICE_TEST_MEMO.md](IPHONE_DEVICE_TEST_MEMO.md)。
 
+## 🟢 [Done] Display P3 native出力（2026-11-18）
+
+monitor色空間が`display-p3`の場合、LUT後のsRGB値をlinear化し、D65のsRGB→Display P3行列を適用して共通のsRGB／Display P3伝達関数で再encodeする。ゼブラ／ピーキングも合成後に同じ変換を通すため、補助の色だけ誤った色空間で解釈しない。GPU histogramは補助を除いたP3 encoding後の分布を集計する。Rec.709／sRGB選択時は従来のsRGB surface出力を維持する。
+
+workerは出力空間変更時にreadyを下げ、main threadでlayerをhideしてからCGColorSpaceをsRGB／Display P3へ切り替える。完了通知を受けてから新しい符号化で描画し、成功present後に表示する。通知待ちは2秒で失敗扱い、遅延closureはstop済みhostを参照しない。main-thread変更やGPU描画が失敗すれば既存fallbackへ戻す。実端末でのdrawable切替・ColorSync表示受け入れは未実施。
+
+対応inputは従来通りSDR Rec.709 primariesの8-bit BGRA／NV12。P3 camera input、HDR／10-bitを対応済みとして扱わない。LUTもsRGB-referredのままで、P3選択によって元映像やLUTに存在しない色域を生成しない。look／表示補助が全OFFの場合は従来のAVFoundation previewで、単独の色空間設定だけではGPUを起動しない。保存JPEG／MOVの出力色空間・metadata変更は別工程。
+
+実Metalで原色・白黒・中間灰色・P3 encoding後histogramを検証。既存sRGB画素／NV12／crop／表示補助／histogram回帰を含むGPU 9件成功。iOS arm64 compile成功。WebviewWindow変更を含むhostの`cargo check -p universal-film-camera --offline`も成功。実機install・P3実表示・性能計測はPending。
+
+参照: [W3C CSS Color 4：Display P3と色変換](https://www.w3.org/TR/css-color-4/#color-conversion-code)、[Apple CAMetalLayer.colorspace](https://developer.apple.com/documentation/quartzcore/cametallayer/colorspace)。色値の変換とlayerの色空間指定は両方必要であり、タグ変更だけで代替しない。
+
 ## 🟠 [Next] 残るGPU移行
 
-Display P3 output、HDR／10-bit対応。WebView fallback経路のhistogramは従来sourceのままであり、nativeと意味が切り替わる点に注意する。複数windowのcapture ownershipとrequest arbitrationも別途必要。動画保存へのLUT焼き込みはこのpreview接続とは別工程。
+P3 camera input、HDR／10-bit対応。WebView fallback経路のhistogramは従来sourceのままであり、nativeと意味が切り替わる点に注意する。複数windowのcapture ownershipとrequest arbitrationも別途必要。動画保存へのLUT焼き込みはこのpreview接続とは別工程。
 
 ⭕️ [Pending] iPhone実機のFPS、遅延、発熱、レンズ切替、縦横回転、background復帰、効果ON/OFFの連続切替。今回端末へのインストールはしていない。
